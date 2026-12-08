@@ -6,6 +6,7 @@ import {cloudConfigured,cloudPartlyConfigured,cloudStore,getSupabase} from '../l
 import {emptyWorkspace,hasWorkspaceData,LEGACY_WORKSPACE_KEY,parseDraft,parseWorkspace,WorkspaceConflict,type Draft,type Snapshot,type Workspace,type WorkspaceStore} from '../lib/workspace';
 import {WorkspaceSync,type SyncState} from '../lib/workspace-sync';
 import {RESUME_KEY} from '../lib/resume';
+import {authErrorMessage} from '../lib/auth-errors';
 import {applyJobImport,validateJobImport} from '../lib/workspace-import';
 
 const isLocal=process.env.NEXT_PUBLIC_LOCAL_APP==='1';
@@ -78,8 +79,8 @@ function CloudAccount({children}:{children:ReactNode}){
     try{
       if(recovery){const {error}=await supabase.auth.updateUser({password});if(error)throw error;setRecovery(false);setPassword('');}
       else{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;setPassword('');}
-    }catch{setMessage(recovery?'Could not change the password. Use at least 12 characters.':'Could not sign in. Check your email and password.');}finally{setBusy(false);}
-  }}>{!recovery&&<label className="field">Email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label>}<label className="field">Password<input type="password" autoComplete={recovery?'new-password':'current-password'} minLength={recovery?12:undefined} value={password} onChange={e=>setPassword(e.target.value)} required/></label><button className="button primary" disabled={busy}>{busy?'Please wait…':recovery?'Save password':'Sign in'}</button></form>{!recovery&&<button className="text-button" disabled={busy||!email} onClick={async()=>{setBusy(true);try{const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;setMessage('If this account exists, a password reset link has been sent.');}catch{setMessage('Could not request a reset. Try again later.');}finally{setBusy(false);}}}>Reset password</button>}{message&&<p role="status">{message}</p>}</Gate>;
+    }catch(error){setMessage(authErrorMessage(error,recovery?'update-password':'sign-in'));}finally{setBusy(false);}
+  }}>{!recovery&&<label className="field">Email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label>}<label className="field">Password<input type="password" autoComplete={recovery?'new-password':'current-password'} minLength={recovery?12:undefined} value={password} onChange={e=>setPassword(e.target.value)} required/></label><button className="button primary" disabled={busy}>{busy?'Please wait…':recovery?'Save password':'Sign in'}</button></form>{!recovery&&<button className="text-button" disabled={busy||!email} onClick={async()=>{setBusy(true);setMessage('');try{const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;setMessage('If this account exists, a password reset link has been sent.');}catch(error){setMessage(authErrorMessage(error,'reset'));}finally{setBusy(false);}}}>Reset password</button>}{message&&<p role="status">{message}</p>}</Gate>;
 }
 
 type SessionProps={store:WorkspaceStore;scope:string;cloud:boolean;email?:string;signOut?:()=>Promise<void>;children:ReactNode};
